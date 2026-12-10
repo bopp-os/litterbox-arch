@@ -191,6 +191,8 @@ Package folders hold only the PKGBUILD and its source files; `sh tests/run.sh` c
 - `litterbox-russh-0.65.1.patch`: upstream's own russh 0.64.1 → 0.65.1 bump (GHSA-9264-jvgf-6w2f), `Cargo.toml` and `Cargo.lock`.
 - `litterbox-pageant-0.2.5.patch`: pageant 0.2.4 → 0.2.5 in `litterbox/Cargo.lock` only (GHSA-662x-8wvj-2276). russh uses pageant
   only on Windows, so it is never compiled here; the bump only clears the advisory. Applies after the russh patch.
+- `litterbox-rsa-0.10.0.patch`: russh 0.65.1 → 0.65.4 and rsa 0.10.0-rc.18 → 0.10.0 in `litterbox/Cargo.lock` only
+  (GHSA-c38w-74pg-36hr). russh 0.65.4 also fixes two flaws in its SSH agent server. Applies after the pageant patch.
 
 Drop the two security patches once an upstream release carries those versions itself; until then such a release fails
 `prepare()` and holds the update.
