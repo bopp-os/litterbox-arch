@@ -1,0 +1,186 @@
+Bump russh from 0.65.1 to 0.65.4 and rsa from 0.10.0-rc.18 to 0.10.0 (security fix).
+
+rsa < 0.10.0 is affected by the Marvin timing side channel (GHSA-c38w-74pg-36hr, medium). russh
+0.65.1 pins rsa to 0.10.0-rc.18 exactly, so russh has to move with it. 0.65.4 also carries fixes
+for its SSH agent server, which Litterbox does use: a pending sign request still signing after the
+agent is locked (GHSA-v3vc-7662-5hv7) and a leaked timer task per lifetime-constrained key
+(GHSA-vfx7-2c3m-7fq5).
+
+Lockfile only: 0.65.4 stays within Cargo.toml's russh = "0.65". Made with
+`cargo update -p russh --precise 0.65.4`. Applies after litterbox-pageant-0.2.5. Drop this patch
+once upstream ships a release with russh >= 0.65.4 and rsa >= 0.10.0.
+
+diff --git a/litterbox/Cargo.lock b/litterbox/Cargo.lock
+index bc38f80..29e6248 100644
+--- a/litterbox/Cargo.lock
++++ b/litterbox/Cargo.lock
+@@ -303,7 +303,7 @@ dependencies = [
+  "objc2-foundation 0.3.2",
+  "parking_lot",
+  "percent-encoding",
+- "windows-sys 0.61.2",
++ "windows-sys 0.52.0",
+  "wl-clipboard-rs",
+  "x11rb",
+ ]
+@@ -1087,9 +1087,9 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
+ 
+ [[package]]
+ name = "crypto-bigint"
+-version = "0.7.5"
++version = "0.7.12"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "1a52aa3fcda4e6302a9f48734f234d35d4721b96f8fe07d073f07ce9df4f0271"
++checksum = "c20ddcb723ddbfd26159cd407e040dcfd3b07b1021a0d9548a8a63d3bdd47ddd"
+ dependencies = [
+  "cpubits",
+  "ctutils",
+@@ -1134,9 +1134,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "ctutils"
+-version = "0.4.3"
++version = "0.4.9"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "03bb0e1cc970d482d121d9a1744999169b69a07470b3d644a7894e53fcaf4574"
++checksum = "46e5308b8efe0682b61acf9a49226e64aadfad52dfe9d6e21566550b0bc3ae13"
+ dependencies = [
+  "cmov",
+  "subtle",
+@@ -1282,6 +1282,7 @@ dependencies = [
+  "const-oid",
+  "crypto-common",
+  "ctutils",
++ "zeroize",
+ ]
+ 
+ [[package]]
+@@ -1715,7 +1716,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
+ dependencies = [
+  "libc",
+- "windows-sys 0.61.2",
++ "windows-sys 0.52.0",
+ ]
+ 
+ [[package]]
+@@ -2026,16 +2027,6 @@ dependencies = [
+  "thread_local",
+ ]
+ 
+-[[package]]
+-name = "generic-array"
+-version = "1.4.5"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "337d46834ee672ab3e48caca2cb0c78cc174fb12b3a68d0d88f99a0519a5e36e"
+-dependencies = [
+- "rustversion",
+- "typenum",
+-]
+-
+ [[package]]
+ name = "gethostname"
+ version = "1.1.0"
+@@ -3471,7 +3462,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
+ dependencies = [
+  "libc",
+- "windows-sys 0.61.2",
++ "windows-sys 0.52.0",
+ ]
+ 
+ [[package]]
+@@ -3792,9 +3783,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "pkcs1"
+-version = "0.8.0-rc.4"
++version = "0.8.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "986d2e952779af96ea048f160fd9194e1751b4faea78bcf3ceb456efe008088e"
++checksum = "6250dd7321adbe93d12b750aee0ced159fd13e77f625edcdf1cb6f83cd99f650"
+ dependencies = [
+  "der",
+  "spki",
+@@ -4245,14 +4236,16 @@ dependencies = [
+ 
+ [[package]]
+ name = "rsa"
+-version = "0.10.0-rc.18"
++version = "0.10.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "30b2aa4ba0d89f73d1e332df05be0eeab8840351c36ca5654341dfdb57bb3caf"
++checksum = "23e77fd77e0dea28b3011fd62d15445b7de7959333b0276d930e03be0f755699"
+ dependencies = [
+  "const-oid",
+  "crypto-bigint",
++ "crypto-common",
+  "crypto-primes",
+  "digest",
++ "hmac",
+  "pkcs1",
+  "pkcs8",
+  "rand_core 0.10.1",
+@@ -4264,9 +4257,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "russh"
+-version = "0.65.1"
++version = "0.65.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "94be3d86c71b9ed220a675c405e35c7a02565a009bf8da2e9cc13a700320a5c5"
++checksum = "569d8c45e20c123af2fc5ecb4803fde0a98572449ba4c24ed97741d7b02fedf7"
+ dependencies = [
+  "aes",
+  "aws-lc-rs",
+@@ -4289,7 +4282,6 @@ dependencies = [
+  "enum_dispatch",
+  "flate2",
+  "futures",
+- "generic-array",
+  "getrandom 0.4.3",
+  "ghash",
+  "hex-literal",
+@@ -4401,7 +4393,7 @@ dependencies = [
+  "errno",
+  "libc",
+  "linux-raw-sys 0.12.1",
+- "windows-sys 0.61.2",
++ "windows-sys 0.52.0",
+ ]
+ 
+ [[package]]
+@@ -4871,9 +4863,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "ssh-key"
+-version = "0.7.0-rc.11"
++version = "0.7.0-rc.12"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f9a32fae177b74a22aa9c5b01bf7e68b33545be32d9e381e248058d2adc15ce3"
++checksum = "0701b552e6bd8f13a6e07bde25307c32d7daad80a79b65832d110c0416e7b638"
+ dependencies = [
+  "argon2",
+  "bcrypt-pbkdf",
+@@ -5028,10 +5020,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
+ dependencies = [
+  "fastrand",
+- "getrandom 0.4.3",
++ "getrandom 0.3.4",
+  "once_cell",
+  "rustix 1.1.5",
+- "windows-sys 0.61.2",
++ "windows-sys 0.52.0",
+ ]
+ 
+ [[package]]
+@@ -5907,7 +5899,7 @@ version = "0.1.11"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
+ dependencies = [
+- "windows-sys 0.61.2",
++ "windows-sys 0.52.0",
+ ]
+ 
+ [[package]]
