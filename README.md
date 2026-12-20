@@ -188,15 +188,6 @@ Package folders hold only the PKGBUILD and its source files; `sh tests/run.sh` c
 - `litterbox-cachyos-cpu-variants.patch`: `litterbox define` (and `litterbox-assemble --template`) also offer `cachyos-v4`
   (`docker.io/cachyos/cachyos-v4`) and `cachyos-znver4` (`ghcr.io/bopp-os/cachyos-docker/cachyos-znver4`, built from
   [bopp-os/cachyos-docker](https://github.com/bopp-os/cachyos-docker)). The existing `cachyos` template stays x86-64-v3.
-- `litterbox-russh-0.65.1.patch`: upstream's own russh 0.64.1 → 0.65.1 bump (GHSA-9264-jvgf-6w2f), `Cargo.toml` and `Cargo.lock`.
-- `litterbox-pageant-0.2.5.patch`: pageant 0.2.4 → 0.2.5 in `litterbox/Cargo.lock` only (GHSA-662x-8wvj-2276). russh uses pageant
-  only on Windows, so it is never compiled here; the bump only clears the advisory. Applies after the russh patch.
-- `litterbox-rsa-0.10.0.patch`: russh 0.65.1 → 0.65.4 and rsa 0.10.0-rc.18 → 0.10.0 in `litterbox/Cargo.lock` only
-  (GHSA-c38w-74pg-36hr). russh 0.65.4 also fixes two flaws in its SSH agent server. Applies after the pageant patch.
-
-Drop the two security patches once an upstream release carries those versions itself; until then such a release fails
-`prepare()` and holds the update.
-
 A patch that stops applying to a new upstream release fails the build, so the update workflow files an Issue instead of a pull request.
 `tests/pkgbuild.sh` checks that the patches apply to the pinned release and that the two new templates still equal upstream's
 `cachyos.Dockerfile` below their `FROM` line. Fix the patch, then refresh its checksum in the PKGBUILD.
