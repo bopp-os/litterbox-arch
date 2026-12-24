@@ -2,6 +2,7 @@
 # release - declare a release of one package: a git tag <package>-<pkgver>-<pkgrel> plus a GitHub release.
 #
 #   tools/release [--sha SHA] [--skip-tests] [--dry-run] <package>
+#   tools/release [--sha SHA] --check <package>     exit 0 if that version has no tag yet, 10 if it is released
 #
 # packages: litterbox-sandbox (version follows upstream Litterbox), litterbox-sandbox-addons (ours).
 #
@@ -17,14 +18,15 @@ PACKAGES='litterbox-sandbox litterbox-sandbox-addons'
 
 die() { echo "release: $*" >&2; exit 1; }
 
-usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
 
-sha=''; skip_tests=0; dry_run=0; pkg=''
+sha=''; skip_tests=0; dry_run=0; check=0; pkg=''
 while [ $# -gt 0 ]; do
   case $1 in
     --sha) [ $# -ge 2 ] || die "--sha needs a commit"; sha=$2; shift ;;
     --skip-tests) skip_tests=1 ;;
     -n|--dry-run) dry_run=1 ;;
+    --check) check=1 ;;
     -h|--help) usage; exit 0 ;;
     -*) die "unknown option '$1'" ;;
     *) [ -z "$pkg" ] || die "only one package"; pkg=$1 ;;
@@ -47,8 +49,10 @@ printf '%s\n' "$pkgrel" | grep -Eq '^[0-9]+$' || die "bad pkgrel '$pkgrel' in $p
 tag="$pkg-$pkgver-$pkgrel"
 
 if git rev-parse -q --verify "refs/tags/$tag" >/dev/null || [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+  if [ "$check" = 1 ]; then echo "$tag is already released."; exit 10; fi
   die "tag $tag already exists; bump pkgver (or pkgrel for a packaging-only change) first"
 fi
+if [ "$check" = 1 ]; then echo "$tag is not released yet."; exit 0; fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

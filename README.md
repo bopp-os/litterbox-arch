@@ -136,6 +136,7 @@ upstream Litterbox release
          clean  -> merged automatically, then released as a tag (litterbox-sandbox-<ver>-<rel>)
          flagged -> left open, label needs-review
          failed  -> an issue, no PR
+       catch-up: a litterbox-sandbox version on main with no tag is tested and released (release.yml)
   -> bopp-os/pkgbuilds nightly job sees the new tag and opens a PR bumping .upstream-ref   <- the human review point
   -> merging that PR builds and publishes the package
 ```
@@ -162,10 +163,11 @@ Two packages, two independent version streams:
 
 | package | its version comes from | released by | tag |
 |---|---|---|---|
-| `litterbox-sandbox` | upstream Litterbox's release (`pkgver` is upstream's, `pkgrel` is our packaging revision) | the daily workflow, automatically, right after a clean update merges; by hand for a packaging-only fix (bump `pkgrel`) | `litterbox-sandbox-0.6.5-1` |
+| `litterbox-sandbox` | upstream Litterbox's release (`pkgver` is upstream's, `pkgrel` is our packaging revision) | the daily workflow, automatically, right after a clean update merges, or on its next run for a version that reached `main` another way (a fix or merge by hand) | `litterbox-sandbox-0.6.5-1` |
 | `litterbox-sandbox-addons` | us: it is hosted here and changes whenever we decide, regardless of Litterbox | by hand | `litterbox-sandbox-addons-0.1.0-1` |
 
-To declare a release: bump `pkgver` (or `pkgrel`) in the package's PKGBUILD, merge to `main`, then run the **Release** workflow
+The daily workflow releases any untagged `litterbox-sandbox` version on `main`, packaging-only `pkgrel` bumps included, once the
+test suite passes. To release without waiting for it, or to release the addons: bump `pkgver` (or `pkgrel`) in the package's PKGBUILD, merge to `main`, then run the **Release** workflow
 (Actions tab, or `gh workflow run release.yml -f package=<package>`; add `-f dry_run=true` to preview the tag and notes). It runs
 `tools/release <package>`, which also works from a checkout. It refuses unless that
 version has no tag yet and the commit is on `origin/main`, runs the whole test suite on a clean export of the commit, and only then creates the tag

@@ -87,6 +87,13 @@ n=$(created); release litterbox-sandbox-addons
 [ "$rc" = 0 ] && ok "tests run on a clean export of the commit, not on the working tree" || { echo "$out"; fail "export tree"; }
 printf '#!/bin/sh\necho ran > "$RUN_MARK"\nexit "${RUN_RC:-0}"\n' > "$FX/tests/run.sh"
 
+# --- check ----------------------------------------------------------------------------------------------------------
+pkgbuild litterbox-sandbox-addons 0.4.5 1; g add -A; g commit -q -m "addons 0.4.5"; g push -q origin main
+rm -f "$W/ran"; n=$(created); release --check litterbox-sandbox-addons
+[ "$rc" = 0 ] && [ "$(created)" = "$n" ] && [ ! -e "$W/ran" ] && echo "$out" | grep -q '0\.4\.5-1 is not released yet' && ok "--check: an untagged version exits 0 and creates nothing" || { echo "$out"; fail "check untagged"; }
+release --skip-tests litterbox-sandbox-addons; release --check litterbox-sandbox-addons
+[ "$rc" = 10 ] && echo "$out" | grep -q 'already released' && ok "--check: a released version exits 10" || { echo "$out"; fail "check released"; }
+
 # --- dry run -----------------------------------------------------------------------------------------------------------------------
 pkgbuild litterbox-sandbox-addons 0.5.0 1; g add -A; g commit -q -m "addons 0.5.0"; g push -q origin main
 rm -f "$W/ran"; n=$(created); release --dry-run litterbox-sandbox-addons

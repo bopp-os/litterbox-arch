@@ -4,11 +4,14 @@ name: Upstream Litterbox
 # (tools/update-litterbox), tested and test-built on Arch. A clean update is opened as a pull request and
 # merged by the publish job; anything flagged is left open for a human. See README.md.
 #
-# Two jobs on purpose:
+# Two jobs for that, on purpose:
 #   verify   runs upstream's code (cargo build scripts and tests), so it only gets a read-only token and
 #            an unprivileged user without sudo.
 #   publish  holds the write token but never runs upstream code: it re-derives the update with our own
 #            tools and only trusts pass/fail outcomes from verify.
+# Then, whatever happened above:
+#   pending  looks for a litterbox-sandbox version on main that has no release, e.g. an update fixed or merged by hand.
+#   catchup  releases it through release.yml, which runs the test suite first.
 
 on:
   schedule:
@@ -257,3 +260,44 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REPORT_DIR: ${{ runner.temp }}/reports
         run: sh tools/publish-update
+
+  pending:
+    name: Look for an unreleased version
+    needs: [verify, publish]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && inputs.dry_run != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      # sha stays empty when there is nothing to release.
+      - name: Check main's version
+        id: check
+        run: |
+          sha=$(git rev-parse --verify origin/main)
+          rc=0
+          sh tools/release --check --sha "$sha" litterbox-sandbox || rc=$?
+          case $rc in
+            0) echo "sha=$sha" >> "$GITHUB_OUTPUT" ;;
+            10) ;;
+            *) exit "$rc" ;;
+          esac
+
+  catchup:
+    name: Release the unreleased version
+    needs: pending
+    if: ${{ !cancelled() && needs.pending.outputs.sha != '' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      package: litterbox-sandbox
+      sha: ${{ needs.pending.outputs.sha }}

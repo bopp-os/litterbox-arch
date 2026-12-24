@@ -1,14 +1,28 @@
 name: Release
 
 # Declares a release of one package by hand: runs tools/release, which tags <package>-<pkgver>-<pkgrel> and creates
-# the GitHub release that bopp-os/pkgbuilds builds. Use it after merging a version bump to main (for litterbox-sandbox,
-# only for a packaging-only fix; the daily update workflow releases new upstream versions itself). See README.md.
+# the GitHub release that bopp-os/pkgbuilds builds. Use it after merging a version bump to main (for
+# litterbox-sandbox the daily update workflow releases on its own, calling this one for a version it did not merge). See README.md.
 #
 # Two jobs, like the update workflow:
 #   test     runs the whole test suite on the commit with a read-only token.
 #   release  holds the write token and only runs tools/release --skip-tests on the commit test passed.
 
 on:
+  # The daily update workflow calls this for a version that is on main without a release.
+  workflow_call:
+    inputs:
+      package:
+        required: true
+        type: string
+      sha:
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        required: false
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       package:
