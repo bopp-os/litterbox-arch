@@ -74,7 +74,14 @@ once to run the update. The package manager comes from the distribution (Arch fa
 `apt-get update && apt-get -y upgrade`; Fedora family `dnf -y upgrade --refresh`, or `dnf5`; openSUSE Tumbleweed `zypper dup`,
 Leap `zypper up`), falling back to whatever it finds for unknown distributions. What the container reports only *selects* one of
 these fixed commands; it is sanitised and never pasted into a command. Updates are made inside the running container: they survive
-restarts but are lost when the Litterbox is rebuilt or deleted, so anything permanent belongs in its Dockerfile.
+restarts and settings changes but are lost when the image is rebuilt or the Litterbox is deleted, so anything permanent belongs in its Dockerfile.
+
+`litterbox enter` exits 0 even when the command inside it fails, so the update prints a marker as its last step and `litterbox-update` only
+reports success when it sees that marker.
+
+Since Litterbox 0.6.7, entering a stopped Litterbox whose `.ron` changed commits the container to its image and recreates it with the new
+settings. Containers created before 0.6.7 go through this once. `litterbox-update` enters the Litterbox, so it can trigger this, even with
+`--dry-run` (which installs nothing).
 
 pacman 7.1 tries to give hooks and install scripts their own network namespace and refuses to run them when it can't
 (`refusing to run ... with network access`). A running rootless container can't, so `litterbox-update` adds
@@ -116,6 +123,8 @@ flags. Every mount is listed among the settings that widen the sandbox, and a so
 `examples/claude.litterbox` (with `claude.extra.Dockerfile`) is a complete example. Settings default to the most isolated values; the ones you widen are listed after generation, and any that need
 something this host lacks (`/dev/kvm`, `/dev/kfd`, PipeWire) get a warning. `custom_podman_args` is deliberately not accepted, since it can
 add arbitrary podman flags: edit the `.ron` yourself if you need it. An existing definition is refused unless you pass `--replace`.
+After `--replace`, the new settings (including mounts that were added or dropped) apply the next time the stopped Litterbox is entered, even
+without a build; the new Dockerfile only applies after `litterbox build`.
 
 **`litterbox-prune`** (host) removes the old images that `litterbox build` leaves behind (upstream's own TODO list asks for a prune command).
 It lists by default and only removes with `--yes`; it never uses `--force`, never touches an image that still has a tag, and keeps any image a
