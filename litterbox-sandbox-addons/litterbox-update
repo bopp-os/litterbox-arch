@@ -8,6 +8,9 @@
 # container prints is ever pasted into a command: its os-release and tool list only decide WHICH fixed
 # command runs, and they are sanitised first.
 #
+# `litterbox enter` exits 0 even when the command inside failed (it ignores podman's exit status), so both
+# scripts print a marker as their last step and only that marker counts as success.
+#
 # Quoting: Litterbox runs "$SHELL -l -c '<command> <args joined with single spaces>'" in the container with
 # no quoting, and that shell may be bash or fish. So each command is sent as ONE argument of the form
 # sh -c '<script>', and the scripts contain no single quotes and no backslashes.
@@ -38,14 +41,20 @@ them in their own network namespace, which a rootless container does not allow. 
 --disable-sandbox-network is added so those hooks run.
 
 Options:
-  -n, --dry-run     Look at the container and print what would run; change nothing
+  -n, --dry-run     Look at the container and print what would run; install nothing. Looking still
+                    enters it, which starts it if it is stopped (see below)
       --no-sandbox  pacman only: add --disable-sandbox. Use it if pacman fails with sandbox or Landlock
                     errors inside the container (needs pacman 7 or newer)
       --all         Every Litterbox that has a definition in ~/Litterbox/definitions
   -h, --help        This text
 
-Updates are made inside the running container. They survive restarts but are lost when the Litterbox is
-rebuilt or deleted (litterbox build / delete); put anything permanent in its Dockerfile.
+Updates are made inside the running container. They survive restarts and settings changes, but are lost when
+the image is rebuilt or the Litterbox is deleted (litterbox build / delete); put anything permanent in its
+Dockerfile.
+
+Litterbox 0.6.7 and newer apply a changed <name>.ron when a stopped Litterbox is entered: the container is
+committed to its image and recreated. This tool enters the Litterbox, so it can trigger that too, even with
+--dry-run. Containers created before 0.6.7 go through it once.
 EOF
 }
 
@@ -57,7 +66,8 @@ valid_name() {
 
 # --- what the container tells us (fixed script: no single quotes, no backslashes) --------------------------------
 # shellcheck disable=SC2016 # $t must reach the container's shell unexpanded
-PROBE='grep -E "^(ID|ID_LIKE|VERSION_ID)=" /etc/os-release 2>/dev/null; for t in pacman apt-get dnf dnf5 zypper; do command -v $t >/dev/null 2>&1 && echo "have=$t"; done; pacman -S --help 2>&1 | grep -qE -- "--disable-sandbox( |$)" && echo "pacman_disable_sandbox=1"; pacman -S --help 2>&1 | grep -qE -- "--disable-sandbox-network( |$)" && echo "pacman_disable_sandbox_network=1"; true'
+PROBE='grep -E "^(ID|ID_LIKE|VERSION_ID)=" /etc/os-release 2>/dev/null; for t in pacman apt-get dnf dnf5 zypper; do command -v $t >/dev/null 2>&1 && echo "have=$t"; done; pacman -S --help 2>&1 | grep -qE -- "--disable-sandbox( |$)" && echo "pacman_disable_sandbox=1"; pacman -S --help 2>&1 | grep -qE -- "--disable-sandbox-network( |$)" && echo "pacman_disable_sandbox_network=1"; echo "probe=done"'
+DONE='litterbox-update: the package manager finished successfully'   # no quotes or backslashes
 
 # clean VALUE: lowercase, strip quotes, keep only [a-z0-9._ -], at most 80 characters
 clean() { printf '%s' "$1" | tr -d '"'"'" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9._ -' | cut -c1-80; }
@@ -95,6 +105,10 @@ update_one() {
   name=$1
   probe_out=$("$LITTERBOX" enter "$name" --root -- "sh -c '$PROBE'") \
     || { echo "litterbox-update: could not run a command in '$name' (is it built? try: litterbox build $name)" >&2; return 1; }
+  case $probe_out in
+    *probe=done*) ;;
+    *) echo "litterbox-update: looking at '$name' failed: the command inside it did not finish" >&2; return 1 ;;
+  esac
   probe_out=$(printf '%s\n' "$probe_out" | tr -cd '[:print:]\n' | cut -c1-200)
 
   os_id=''; os_like=''; os_ver=''; have=' '; can_nosandbox=0; can_nonetsandbox=0
@@ -182,7 +196,9 @@ EOF
     return 0
   fi
   echo "    running as root: $cmd"
-  if "$LITTERBOX" enter "$name" --root -- "sh -c '$cmd'"; then
+  # tee keeps the output live; the pipe hides enter's exit status, but only the marker is reliable anyway
+  "$LITTERBOX" enter "$name" --root -- "sh -c '$cmd && echo \"$DONE\"'" | tee "$run_log" || true
+  if grep -aqF "$DONE" "$run_log"; then
     echo "==> $name: updated"
   else
     echo "litterbox-update: the update in '$name' failed" >&2
@@ -190,6 +206,8 @@ EOF
   fi
 }
 
+run_log=$(mktemp)
+trap 'rm -f "$run_log"' EXIT
 failed=''
 for n in $names; do
   update_one "$n" || failed="$failed $n"
@@ -200,5 +218,5 @@ if [ -n "$failed" ]; then
   exit 1
 fi
 if [ "$dry_run" = 0 ]; then
-  echo "Done. These changes live in the container: they survive restarts but not a rebuild (litterbox build)."
+  echo "Done. These changes live in the container: they survive restarts and settings changes, but not an image rebuild (litterbox build)."
 fi

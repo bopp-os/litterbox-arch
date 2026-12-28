@@ -141,7 +141,7 @@ out=$($X dev --app odi 2>&1) && fail "ambiguous app accepted" || { echo "$out" |
 $X dev --app url >/dev/null 2>&1 && has "$APPS/litterbox-dev-codium-url-handler.desktop" "X-Litterbox-Export=dev" && ok "unique partial match resolves" || fail "partial match"
 $X dev --app zzz >/dev/null 2>&1 && fail "unknown app accepted" || ok "unknown app rejected"
 $X '../x' --app codium >/dev/null 2>&1 && fail "bad litterbox name accepted" || ok "bad litterbox name rejected"
-$X ghost --app codium 2>&1 | grep -q "no container for 'ghost'" && ok "missing container gives a clear error" || fail "ghost"
+$X ghost --app codium 2>&1 | grep -q "no container for 'ghost'.*litterbox enter ghost.*litterbox build ghost" && ok "missing container gives a clear error (enter recreates it, or build)" || fail "ghost"
 $X dev --app 'a/b' >/dev/null 2>&1 && fail "app with slash accepted" || ok "app name with slash rejected"
 
 # never clobber a file we did not create

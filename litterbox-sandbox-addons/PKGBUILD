@@ -1,12 +1,12 @@
 # Maintainer: BoppOS Team
 pkgname=litterbox-sandbox-addons
-pkgver=0.1.3
+pkgver=0.1.4
 pkgrel=1
 pkgdesc="Host tools for Litterbox sandboxes: assemble definitions, install addons, export apps and terminals to the desktop, update packages inside a sandbox and prune old images, with shell completions, plus the boxed-run addon (keyring and D-Bus for IDEs)"
 arch=('any')
 url="https://github.com/bopp-os/pkgbuilds"
 license=('GPL-3.0-or-later')
-depends=('litterbox-sandbox' 'coreutils' 'findutils' 'gawk' 'grep' 'sed' 'tar')
+depends=('litterbox-sandbox>=0.6.7' 'coreutils' 'findutils' 'gawk' 'grep' 'sed' 'tar')
 optdepends=('xdg-utils: make exported apps the default handler for URL schemes (litterbox-export --url-handler)'
             'bash-completion: tab completion in bash')
 source=(litterbox-addon
@@ -20,10 +20,10 @@ source=(litterbox-addon
         boxed-run
         boxed-run.packages.arch)
 sha256sums=('3762b09865bfc4f721bac1bc3952a632506dd3027e1499da239c09a438d5fda8'
-            '0021c33d8f7a8b18eb85039252cbab0a6140f6804f028a920227d25956b1dac1'
-            '1038fc8ba711a46ed1dab0d8c6d0fca78f17948848d2585d1b45e845df4178b3'
+            '0bdbdbe48f55563eddcc04c92ab14109c3a46b41ab1158e336221970ee702d2c'
+            'e13f02f6b04f622565ba47558ec17ea07e4fcb16a8ad4eb9994b9ebcb1be0ec2'
             '90b3fbc9a709ecc81e0f9789e227cd28cd57c2fce6c712bcc453e350ac551cf0'
-            '9aa5482eb4263c8b7fb6c981bc414fc735b7fd9b46e31685defcf6910714dd8c'
+            'fa64fc789d7c1e6badd762238d4f43db7aae73e45024175c7fba6202f26351b7'
             '6cf7531295b23c4da78fbdc27af9e22a526e65f1b034c581853e9bc5e08a0787'
             '7457409eccc41616265c057a494e320184a58de14fa75d599bfa758839d4f8a2'
             '7501ae09322c9b9483490170016aad131739c3e61676e09f65a8bbda4dea285b'

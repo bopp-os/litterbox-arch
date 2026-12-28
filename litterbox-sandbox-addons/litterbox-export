@@ -176,7 +176,7 @@ cid=''
 require_container() {
   command -v podman >/dev/null 2>&1 || die "podman not found"
   cid=$(podman ps -a --filter "label=work.litterbox.name=$name" --format '{{.ID}}' | head -n 1)
-  [ -n "$cid" ] || die "no container for '$name'. Build it first: litterbox build $name"
+  [ -n "$cid" ] || die "no container for '$name'. If it was built before, 'litterbox enter $name' recreates it from its image; otherwise build it: litterbox build $name"
 }
 
 # Strip control characters (keeps tab and newline) from anything that came out of the container.

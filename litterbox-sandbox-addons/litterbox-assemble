@@ -44,7 +44,9 @@ Options:
                                            PastaBidirectional | Host
                       (custom_podman_args can add arbitrary podman flags, so it is not accepted here; use --volume)
   -f, --file FILE     Read one or more boxes from a manifest; with names, only those sections
-      --replace       Overwrite an existing definition (otherwise it is refused, like litterbox define)
+      --replace       Overwrite an existing definition (otherwise it is refused, like litterbox define). The new settings
+                        apply the next time the stopped Litterbox is entered, even if you do not build; the new
+                        Dockerfile only applies after litterbox build
   -n, --dry-run       Show what would be written and write nothing
       --build         Run 'litterbox build <name>' for each box afterwards (interactive)
       --list-templates  Show the templates this Litterbox installation ships
@@ -281,8 +283,11 @@ stage_box() {
     for f in "$LBX_ROOT/definitions/$box.Dockerfile" "$LBX_ROOT/definitions/$box.ron"; do
       if [ -e "$f" ]; then die "$f already exists (use --replace to overwrite it)"; fi
     done
-  elif grep -q 'custom_podman_args: Some(' "$LBX_ROOT/definitions/$box.ron" 2>/dev/null; then
-    echo "litterbox-assemble: warning: the existing $box.ron has custom_podman_args, which are NOT carried over to the new one" >&2
+  else
+    if [ -e "$LBX_ROOT/definitions/$box.ron" ]; then : > "$STAGE/$box.replaced"; fi
+    if grep -q 'custom_podman_args: Some(' "$LBX_ROOT/definitions/$box.ron" 2>/dev/null; then
+      echo "litterbox-assemble: warning: the existing $box.ron has custom_podman_args, which are NOT carried over to the new one" >&2
+    fi
   fi
 
   cp "$TEMPLATE_DIR/$tpl.Dockerfile" "$def"
@@ -359,7 +364,7 @@ host_warnings() { # host_warnings BOX: settings that need something this host do
   if [ "$(setting "$box" enable_kvm false)" = true ] && [ ! -e /dev/kvm ]; then echo "enable_kvm is on but /dev/kvm does not exist on this host"; fi
   if [ "$(setting "$box" expose_kfd false)" = true ] && [ ! -e /dev/kfd ]; then echo "expose_kfd is on but /dev/kfd does not exist on this host"; fi
   for v in $(spec_get "$box" volume | awk '!seen[$0]++'); do
-    if [ ! -e "${v%%:*}" ]; then echo "volume source ${v%%:*} does not exist on this host (podman will refuse to start the container)"; fi
+    if [ ! -e "${v%%:*}" ]; then echo "volume source ${v%%:*} does not exist on this host (podman cannot create the container: 'litterbox build', or the next 'litterbox enter' of an existing one, will fail)"; fi
   done
   if [ "$(setting "$box" expose_pipewire false)" = true ] && [ ! -e "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pipewire-0" ]; then echo "expose_pipewire is on but no PipeWire socket was found on this host"; fi
 }
@@ -390,6 +395,10 @@ for box in $order; do
   if [ "$napp" != 0 ]; then echo "    Note: the appended Dockerfile text runs as root during 'litterbox build'."; fi
   widen=$(cat "$STAGE/$box.widen")
   if [ -n "$widen" ]; then echo "    Settings that widen what this sandbox can reach:$widen"; fi
+  if [ -e "$STAGE/$box.replaced" ]; then
+    # Litterbox 0.6.7+ compares the .ron with the container's settings on every enter
+    echo "    Note: changed settings apply the next time '$box' is entered while stopped, even without a build. Dockerfile changes need 'litterbox build $box'."
+  fi
   host_warnings "$box" | while IFS= read -r w; do echo "    warning: $w"; done
 done
 

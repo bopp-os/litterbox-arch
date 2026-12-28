@@ -2,7 +2,7 @@
 # Tests for litterbox-update. The stub `litterbox` behaves like the real one where it matters: it joins the
 # words after `--` with single spaces, WITHOUT quoting, and lets a shell re-parse the result (lbx-init does
 # `$SHELL -l -c "<command> <args...>"`). The "container" has a fixture os-release and fake package managers
-# that only log what they were asked to do.
+# that only log what they were asked to do. Like the real one, it exits 0 even when the command inside failed.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SCRIPT="$ROOT/litterbox-sandbox-addons/litterbox-update"
@@ -36,9 +36,11 @@ line=''
 for a in "$@"; do line="$line $a"; done          # joined with single spaces, no quoting
 line=$(printf '%s' "$line" | sed "s|/etc/os-release|$OSREL|g")
 if [ "${CONTAINER_SHELL:-sh}" = fish ]; then
-  exec env -i PATH="$FIX" HOME="$FISH_HOME" PM_LOG="$PM_LOG" FAKE_PM_RC="${FAKE_PM_RC:-}" FAKE_PACMAN_SANDBOX="${FAKE_PACMAN_SANDBOX:-}" "$FISH" -l -c "$line"
+  env -i PATH="$FIX" HOME="$FISH_HOME" PM_LOG="$PM_LOG" FAKE_PM_RC="${FAKE_PM_RC:-}" FAKE_PACMAN_SANDBOX="${FAKE_PACMAN_SANDBOX:-}" "$FISH" -l -c "$line"; exit 0
 fi
-exec env -i PATH="$FIX" PM_LOG="$PM_LOG" FAKE_PM_RC="${FAKE_PM_RC:-}" FAKE_PACMAN_SANDBOX="${FAKE_PACMAN_SANDBOX:-}" /bin/sh -c "$line"
+[ -z "${FAKE_EXEC_FAILS:-}" ] || exit 0          # podman exec itself failed: no output, still exit 0
+env -i PATH="$FIX" PM_LOG="$PM_LOG" FAKE_PM_RC="${FAKE_PM_RC:-}" FAKE_PACMAN_SANDBOX="${FAKE_PACMAN_SANDBOX:-}" /bin/sh -c "$line"
+exit 0
 EOF
 chmod +x "$BIN/litterbox"
 
@@ -75,7 +77,8 @@ run_update() {
   EXTRA=''
 }
 pm_log_is() { [ "$(cat "$PM_LOG")" = "$1" ]; }
-final_call() { grep -c "^litterbox enter $1 --root -- sh -c '$2'\$" "$LBXLOG"; }
+DONE='litterbox-update: the package manager finished successfully'
+final_call() { grep -c "^litterbox enter $1 --root -- sh -c '$2 && echo \"$DONE\"'\$" "$LBXLOG"; }
 
 OS_CACHY='NAME="CachyOS Linux"
 ID=cachyos
@@ -96,7 +99,7 @@ ID_LIKE=debian
 VERSION_ID="24.04"' apt-get; run_update dev
 [ "$(cat "$PM_LOG")" = "apt-get update DEBIAN_FRONTEND=noninteractive
 apt-get -y upgrade DEBIAN_FRONTEND=noninteractive" ] && ok "Ubuntu: apt-get update, then apt-get -y upgrade, both non-interactive" || { cat "$PM_LOG"; fail "ubuntu"; }
-grep -q "^litterbox enter dev --root -- sh -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get -y upgrade'$" "$LBXLOG" && ok "apt command line reaches the container intact" || { cat "$LBXLOG"; fail "apt call shape"; }
+grep -q "^litterbox enter dev --root -- sh -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get -y upgrade && echo \"$DONE\"'$" "$LBXLOG" && ok "apt command line reaches the container intact" || { cat "$LBXLOG"; fail "apt call shape"; }
 
 container 'ID=debian' apt-get; run_update dev
 grep -q '^apt-get -y upgrade' "$PM_LOG" && ok "Debian" || fail "debian"
@@ -161,7 +164,12 @@ echo "$out" | grep -q 'only applies to pacman' && grep -q 'apt-get -y upgrade' "
 
 # --- failures and several Litterboxes ------------------------------------------------------------------------------------------------
 container "$OS_CACHY" pacman; EXTRA=FAKE_PM_RC=3; run_update dev
-[ "$rc" = 1 ] && echo "$out" | grep -q "the update in 'dev' failed" && ok "a failing update gives a non-zero exit and says so" || { echo "$out"; fail "failure propagation"; }
+[ "$rc" = 1 ] && echo "$out" | grep -q "the update in 'dev' failed" && ok "a failing update gives a non-zero exit and says so, although litterbox enter exits 0" || { echo "$out"; fail "failure propagation"; }
+echo "$out" | grep -q '==> dev: updated' && fail "a failed update was also reported as updated" || ok "...and it is never reported as updated"
+container 'ID=ubuntu' apt-get; EXTRA=FAKE_PM_RC=3; run_update dev
+[ "$rc" = 1 ] && pm_log_is "apt-get update DEBIAN_FRONTEND=noninteractive" && ok "apt: a failed refresh stops the update and is reported" || { echo "$out"; cat "$PM_LOG"; fail "apt failure"; }
+container "$OS_CACHY" pacman; EXTRA=FAKE_EXEC_FAILS=1; run_update dev
+[ "$rc" = 1 ] && echo "$out" | grep -q "looking at 'dev' failed" && [ ! -s "$PM_LOG" ] && ok "a probe that never finished is an error, not 'no package manager'" || { echo "$out"; fail "probe failure"; }
 container "$OS_CACHY" pacman; run_update missing dev
 [ "$rc" = 1 ] && grep -q '^pacman -Syu' "$PM_LOG" && echo "$out" | grep -q 'failed for: missing' && ok "one broken Litterbox does not stop the others" || { echo "$out"; fail "multi"; }
 printf 'FROM x\n' > "$W/home/Litterbox/definitions/alpha.Dockerfile"; printf 'FROM y\n' > "$W/home/Litterbox/definitions/beta.Dockerfile"; echo junk > "$W/home/Litterbox/definitions/notes.txt"

@@ -14,7 +14,7 @@ fail() { echo "FAIL: $*"; FAILED=1; }
 TPL="$W/templates"; LBX="$W/lbx"; BIN="$W/bin"; DEFS="$LBX/definitions"
 mkdir -p "$TPL" "$BIN" "$W/addons/boxed-run" "$W/home"
 for t in cachyos fedora tumbleweed ubuntu-latest; do
-  curl -fsSL "https://raw.githubusercontent.com/Gerharddc/litterbox/v0.6.5/litterbox/templates/$t.Dockerfile" -o "$TPL/$t.Dockerfile" || { echo "FAIL: cannot fetch template $t (needs network)"; exit 1; }
+  curl -fsSL --retry 5 --retry-all-errors "https://raw.githubusercontent.com/Gerharddc/litterbox/v0.6.5/litterbox/templates/$t.Dockerfile" -o "$TPL/$t.Dockerfile" || { echo "FAIL: cannot fetch template $t (needs network)"; exit 1; }
 done
 # The CachyOS CPU-variant templates that litterbox-sandbox's patch adds: upstream's cachyos template with another base image.
 sed 's#^FROM .*#FROM ghcr.io/bopp-os/cachyos-docker/cachyos-znver4:latest#' "$TPL/cachyos.Dockerfile" > "$TPL/cachyos-znver4.Dockerfile"
@@ -105,6 +105,9 @@ clean; run keep; sum1=$(sha256sum "$DEFS/keep.Dockerfile" | cut -d' ' -f1); run 
 [ "$rc" != 0 ] && echo "$out" | grep -q 'already exists' && [ "$(sha256sum "$DEFS/keep.Dockerfile" | cut -d' ' -f1)" = "$sum1" ] && ok "an existing definition is refused and left alone" || { echo "$out"; fail "existing"; }
 run keep -p git --replace
 [ "$rc" = 0 ] && has "$DEFS/keep.Dockerfile" 'RUN pacman -S --noconfirm --needed git' && ok "--replace overwrites it" || { echo "$out"; fail "replace"; }
+echo "$out" | grep -q "changed settings apply the next time 'keep' is entered while stopped, even without a build" && ok "--replace says the settings apply without a build" || { echo "$out"; fail "replace note"; }
+run fresh --replace
+[ "$rc" = 0 ] && ! echo "$out" | grep -q 'changed settings apply' && ok "--replace of a definition that did not exist: no such note" || { echo "$out"; fail "replace note on new"; }
 printf '(\n    version: 1,\n    custom_podman_args: Some("--device /dev/foo"),\n)\n' > "$DEFS/keep.ron"
 run keep --replace
 echo "$out" | grep -q 'custom_podman_args, which are NOT carried over' && ok "--replace warns that custom_podman_args are dropped" || { echo "$out"; fail "replace warning"; }
@@ -192,7 +195,7 @@ want="    custom_podman_args: Some(\"-v $W/vsrc:/home/me/src -v /dev/bus/usb:/de
 [ "$rc" = 0 ] && has "$DEFS/vol.ron" "$want" && ok "--volume: each mount becomes a -v in custom_podman_args, in order, duplicates dropped" || { echo "$out"; cat "$DEFS/vol.ron"; fail "volume ron"; }
 echo "$out" | grep -q "Settings that widen.*volume=$W/vsrc:/home/me/src" && ok "volumes are listed among the settings that widen the sandbox" || { echo "$out"; fail "volume widen"; }
 clean; run vol -V "$W/nope:/x"
-[ "$rc" = 0 ] && echo "$out" | grep -q "volume source $W/nope does not exist" && ok "a volume source missing on this host gets a warning" || { echo "$out"; fail "volume missing src"; }
+[ "$rc" = 0 ] && echo "$out" | grep -q "volume source $W/nope does not exist.*next 'litterbox enter'" && ok "a volume source missing on this host gets a warning" || { echo "$out"; fail "volume missing src"; }
 clean; run vol -V \~/Projects:/home/me/Projects      # an escaped tilde: the tool expands it, not the shell
 has "$DEFS/vol.ron" "    custom_podman_args: Some(\"-v $W/home/Projects:/home/me/Projects\")," && ok "a leading tilde in the source is your home" || { echo "$out"; fail "tilde"; }
 clean; run vol
