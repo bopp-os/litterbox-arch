@@ -26,7 +26,7 @@ check_sources() {
       case $s in
         *://*)
           url=${s#*::}
-          got=$(curl -fsSL "$url" | sha256sum | cut -d" " -f1) ;;
+          got=$(curl -fsSL --retry 5 "$url" | sha256sum | cut -d" " -f1) ;;
         *)
           got=$(sha256sum "$s" | cut -d" " -f1) ;;
       esac
@@ -39,7 +39,7 @@ check_sources litterbox-sandbox && ok "litterbox-sandbox: upstream tarball sha25
 check_sources litterbox-sandbox-addons && ok "litterbox-sandbox-addons: local sources match sha256sums" || fail "litterbox-sandbox-addons sources"
 
 # litterbox-sandbox installs upstream's Dockerfile templates (litterbox-assemble starts from them): they must exist in the pinned tarball.
-n=$(bash -c 'source "$1/litterbox-sandbox/PKGBUILD"; curl -fsSL "${source[0]#*::}"' _ "$ROOT" | tar -tz 2>/dev/null | grep -Ec '^Litterbox-[0-9.]+/litterbox/templates/[^/]+\.Dockerfile$')
+n=$(bash -c 'source "$1/litterbox-sandbox/PKGBUILD"; curl -fsSL --retry 5 "${source[0]#*::}"' _ "$ROOT" | tar -tz 2>/dev/null | grep -Ec '^Litterbox-[0-9.]+/litterbox/templates/[^/]+\.Dockerfile$')
 [ "$n" -ge 1 ] && grep -q 'litterbox/templates/\*.Dockerfile' "$ROOT/litterbox-sandbox/PKGBUILD" && ok "the pinned upstream tarball ships $n Dockerfile templates and the PKGBUILD installs them" || fail "templates: tarball has $n, PKGBUILD installs them: $(grep -c 'templates/' "$ROOT/litterbox-sandbox/PKGBUILD")"
 
 for pkg in litterbox-sandbox litterbox-sandbox-addons; do
@@ -107,7 +107,7 @@ patches=$(bash -c 'source "$1/litterbox-sandbox/PKGBUILD"; for s in "${source[@]
 prep=$(bash -c 'source "$1/litterbox-sandbox/PKGBUILD"; declare -f prepare' _ "$ROOT")
 unused=''; for p in $patches; do printf '%s\n' "$prep" | grep -q "${p%.patch}" || unused="$unused $p"; done
 [ -n "$patches" ] && [ -z "$unused" ] && ok "prepare() applies every patch listed in source ($(echo $patches | wc -w))" || fail "patches not applied by prepare():${unused:- none listed}"
-bash -c 'source "$1/litterbox-sandbox/PKGBUILD"; curl -fsSL "${source[0]#*::}"' _ "$ROOT" | tar -xz -C "$SRC" --strip-components=1
+bash -c 'source "$1/litterbox-sandbox/PKGBUILD"; curl -fsSL --retry 5 "${source[0]#*::}"' _ "$ROOT" | tar -xz -C "$SRC" --strip-components=1
 bad=''; for p in $patches; do
   (cd "$SRC" && patch -Np1 -s -i "$ROOT/litterbox-sandbox/$p") || bad="$bad $p"
 done

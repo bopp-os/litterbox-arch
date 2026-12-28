@@ -14,7 +14,7 @@ fail() { echo "FAIL: $*"; FAILED=1; }
 TPL="$W/templates"; LBX="$W/lbx"; BIN="$W/bin"; DEFS="$LBX/definitions"
 mkdir -p "$TPL" "$BIN" "$W/addons/boxed-run" "$W/home"
 for t in cachyos fedora tumbleweed ubuntu-latest; do
-  curl -fsSL "https://raw.githubusercontent.com/Gerharddc/litterbox/v0.6.5/litterbox/templates/$t.Dockerfile" -o "$TPL/$t.Dockerfile" || { echo "FAIL: cannot fetch template $t (needs network)"; exit 1; }
+  curl -fsSL --retry 5 "https://raw.githubusercontent.com/Gerharddc/litterbox/v0.6.5/litterbox/templates/$t.Dockerfile" -o "$TPL/$t.Dockerfile" || { echo "FAIL: cannot fetch template $t (needs network)"; exit 1; }
 done
 # The CachyOS CPU-variant templates that litterbox-sandbox's patch adds: upstream's cachyos template with another base image.
 sed 's#^FROM .*#FROM ghcr.io/bopp-os/cachyos-docker/cachyos-znver4:latest#' "$TPL/cachyos.Dockerfile" > "$TPL/cachyos-znver4.Dockerfile"
